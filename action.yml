@@ -79,13 +79,13 @@ runs:
 
     - name: Install Nix
       if: steps.select.outputs.install-nix == 'true' && inputs.nix-distribution == 'nix'
-      uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       with:
         github_access_token: ${{ inputs.token }}
 
     - name: Install Determinate Nix
       if: steps.select.outputs.install-nix == 'true' && inputs.nix-distribution == 'determinate'
-      uses: DeterminateSystems/determinate-nix-action@16f94ba7aae399b9f9077c254b6719ec6de7e3e3 # v3.24.2
+      uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a # v3.24.3
       with:
         github-token: ${{ inputs.token }}
 
