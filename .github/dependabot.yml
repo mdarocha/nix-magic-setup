@@ -1,11 +1,21 @@
 version: 2
+
+# One weekly PR for every ecosystem, so CI runs once per update round.
+multi-ecosystem-groups:
+  dependencies:
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "07:00"
+      timezone: Europe/Warsaw
+    labels:
+      - automated
+
 updates:
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
-      day: friday
-      time: "21:00"
-      timezone: Etc/UTC
-    labels:
-      - automated
+    multi-ecosystem-group: dependencies
+    patterns:
+      - "*"
+    cooldown:
+      default-days: 5
