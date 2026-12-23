@@ -13,6 +13,7 @@ single drop-in action.
 - Installs Nix using [cachix/install-nix-action](https://github.com/cachix/install-nix-action), or Determinate Nix with [DeterminateSystems/determinate-nix-action](https://github.com/DeterminateSystems/determinate-nix-action)
 - Caches derivations with [nix-community/cache-nix-action](https://github.com/nix-community/cache-nix-action) or, optionally, [hestia](https://github.com/mdarocha/hestia)
 - Reports in the job summary where each store path came from, and which cache was restored and saved
+- Pulls from and pushes to a [Cachix](https://www.cachix.org) cache with [cachix/cachix-action](https://github.com/cachix/cachix-action)
 - Automatically loads `.envrc` via direnv
 - Frees runner disk space using [wimpysworld/nothing-but-nix](https://github.com/wimpysworld/nothing-but-nix)
 - Applies `nixConfig` from `flake.nix` (e.g. `extra-substituters`, `extra-trusted-public-keys`) to `NIX_CONFIG`
@@ -53,6 +54,9 @@ jobs:
 | `steps` | Newline- or comma-separated steps to run; all if empty. See [Selecting steps](#selecting-steps) | all |
 | `skip` | Newline- or comma-separated steps not to run | none |
 | `nix-distribution` | Nix to install: `nix` or `determinate`. See [Nix distribution](#nix-distribution) | `nix` |
+| `cachix-name` | Cachix cache to pull from and push to. See [Cachix](#cachix) | none |
+| `cachix-auth-token` | Cachix auth token, needed to push or to read a private cache | none |
+| `cachix-skip-push` | Only pull from the Cachix cache | `false` |
 
 ### Selecting steps
 
@@ -64,6 +68,7 @@ The action runs these steps in order:
 | `install-nix` | Installs Nix |
 | `nix-config` | Applies `nixConfig` from `flake.nix` and devenv's binary caches |
 | `cache` | Sets up the cache backend, the cache stats and, for hestia, gc |
+| `cachix` | Sets up the Cachix cache, if `cachix-name` is set |
 | `direnv` | Loads `.envrc` |
 
 `steps` limits the run to the listed steps. `skip` removes steps from it. Both take newlines, commas or spaces between the names; an unknown name fails the job.
@@ -156,6 +161,18 @@ jobs:
 ```
 
 Don't also copy hestia's scheduled [`gc.yml`](https://github.com/Mic92/hestia/blob/main/.github/workflows/gc.yml): the action doesn't know about it, so the two can overlap.
+
+### Cachix
+
+Set `cachix-name` to use a [Cachix](https://www.cachix.org) cache next to the GitHub Actions one. Paths built in the job are pushed to it when `cachix-auth-token` is set. This example pushes only from the default branch:
+
+```yaml
+- uses: mdarocha/nix-magic-setup@v1.1.0
+  with:
+    cachix-name: my-cache
+    cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+    cachix-skip-push: ${{ github.ref_name != github.event.repository.default_branch }}
+```
 
 ### Cache stats
 

@@ -5,8 +5,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/check-trusted-context.sh"
 
 # Install direnv if absent; the job must have Nix, from the install-nix step or the runner.
 if ! command -v direnv &>/dev/null; then
-    echo "direnv not found, installing via nix profile..."
-    nix profile add nixpkgs#direnv
+    echo "direnv not found, installing it with Nix..."
+    # `nix profile` would convert the user's profile to a format that nix-env, and so cachix-action, rejects.
+    direnv_link="$RUNNER_TEMP/nix-magic-setup-direnv"
+    nix build --out-link "$direnv_link" nixpkgs#direnv
+    export PATH="$direnv_link/bin:$PATH"
+    echo "$direnv_link/bin" >> "$GITHUB_PATH"
 else
     echo "direnv already installed at $(command -v direnv)"
 fi
