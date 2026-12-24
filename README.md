@@ -55,8 +55,8 @@ jobs:
 | `skip` | Newline- or comma-separated steps not to run | none |
 | `nix-distribution` | Nix to install: `nix` or `determinate`. See [Nix distribution](#nix-distribution) | `nix` |
 | `cachix-name` | Cachix cache to pull from and push to. See [Cachix](#cachix) | none |
-| `cachix-auth-token` | Cachix auth token, needed to push or to read a private cache | none |
-| `cachix-skip-push` | Only pull from the Cachix cache | `false` |
+| `cachix-auth-token` | Cachix auth token, needed to push or to read a private cache | `CACHIX_AUTH_TOKEN` environment variable |
+| `cachix-skip-push` | `true` to only pull from the Cachix cache, `false` to push from every branch | push only from the default branch |
 
 ### Selecting steps
 
@@ -164,15 +164,18 @@ Don't also copy hestia's scheduled [`gc.yml`](https://github.com/Mic92/hestia/bl
 
 ### Cachix
 
-Set `cachix-name` to use a [Cachix](https://www.cachix.org) cache next to the GitHub Actions one. Paths built in the job are pushed to it when `cachix-auth-token` is set. This example pushes only from the default branch:
+Set `cachix-name` to use a [Cachix](https://www.cachix.org) cache next to the GitHub Actions one:
 
 ```yaml
 - uses: mdarocha/nix-magic-setup@v1.1.0
   with:
     cachix-name: my-cache
     cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-    cachix-skip-push: ${{ github.ref_name != github.event.repository.default_branch }}
 ```
+
+Jobs on the default branch push the paths they build. Pull requests and other branches only pull, and so does every job if the secret isn't set. The token is never used for pull requests from forks.
+
+An action can't read secrets, so the workflow has to pass the token, either with `cachix-auth-token` or as the `CACHIX_AUTH_TOKEN` environment variable. Cachix doesn't accept GitHub's own token.
 
 ### Cache stats
 

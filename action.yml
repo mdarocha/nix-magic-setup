@@ -41,13 +41,13 @@ inputs:
     required: false
     default: ""
   cachix-auth-token:
-    description: "Cachix auth token, needed to push or to read a private cache"
+    description: "Cachix auth token, needed to push or to read a private cache; falls back to the `CACHIX_AUTH_TOKEN` environment variable"
     required: false
     default: ""
   cachix-skip-push:
-    description: "Only pull from the Cachix cache"
+    description: "`true` to only pull from the Cachix cache, `false` to push from every branch; pushes from the default branch if empty"
     required: false
-    default: "false"
+    default: ""
 runs:
   using: composite
   steps:
@@ -193,8 +193,10 @@ runs:
       uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
       with:
         name: ${{ inputs.cachix-name }}
-        authToken: ${{ inputs.cachix-auth-token }}
-        skipPush: ${{ inputs.cachix-skip-push }}
+        # Code from a fork could read the token, which `pull_request_target` would hand to it.
+        authToken: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.cachix-auth-token || env.CACHIX_AUTH_TOKEN) || '' }}
+        # For `pull_request_target`, the ref is the base branch.
+        skipPush: ${{ inputs.cachix-skip-push || github.event.pull_request != null || github.ref_name != github.event.repository.default_branch }}
 
     - name: Check for .envrc
       id: check-envrc
