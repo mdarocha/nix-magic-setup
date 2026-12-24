@@ -4,7 +4,7 @@
 set -euo pipefail
 shopt -s inherit_errexit
 
-readonly ALL_STEPS=(free-up-storage install-nix nix-config cache direnv)
+readonly ALL_STEPS=(free-up-storage install-nix nix-config cache cachix direnv)
 readonly DISTRIBUTIONS=(nix determinate)
 
 fail() {

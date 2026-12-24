@@ -25,7 +25,7 @@ inputs:
     required: false
     default: "false"
   steps:
-    description: "Newline- or comma-separated steps to run: `free-up-storage`, `install-nix`, `nix-config`, `cache`, `direnv`; all if empty"
+    description: "Newline- or comma-separated steps to run: `free-up-storage`, `install-nix`, `nix-config`, `cache`, `cachix`, `direnv`; all if empty"
     required: false
     default: ""
   skip:
@@ -36,6 +36,18 @@ inputs:
     description: "Nix to install: `nix` (upstream Nix) or `determinate` (Determinate Nix)"
     required: false
     default: "nix"
+  cachix-name:
+    description: "Cachix cache to pull from and push to; Cachix isn't set up if empty"
+    required: false
+    default: ""
+  cachix-auth-token:
+    description: "Cachix auth token, needed to push or to read a private cache; falls back to the `CACHIX_AUTH_TOKEN` environment variable"
+    required: false
+    default: ""
+  cachix-skip-push:
+    description: "`true` to only pull from the Cachix cache, `false` to push from every branch; pushes from the default branch if empty"
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -175,6 +187,16 @@ runs:
           bash "${{ github.action_path }}/scripts/cache-stats.sh" restored || echo "::warning::Nix cache stats failed"
         post: |
           bash "${{ github.action_path }}/scripts/cache-stats.sh" finish || echo "::warning::Nix cache stats failed"
+
+    - name: Setup Cachix
+      if: steps.select.outputs.cachix == 'true' && inputs.cachix-name != ''
+      uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18
+      with:
+        name: ${{ inputs.cachix-name }}
+        # Code from a fork could read the token, which `pull_request_target` would hand to it.
+        authToken: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.cachix-auth-token || env.CACHIX_AUTH_TOKEN) || '' }}
+        # For `pull_request_target`, the ref is the base branch.
+        skipPush: ${{ inputs.cachix-skip-push || github.event.pull_request != null || github.ref_name != github.event.repository.default_branch }}
 
     - name: Check for .envrc
       id: check-envrc
