@@ -9,7 +9,7 @@ inputs:
     required: false
     default: ${{ github.token }}
   free-up-all-storage:
-    description: "Reclaim maximum runner disk space before installing Nix (removes pre-installed runtimes)"
+    description: "Reclaim more runner disk space before installing Nix (removes pre-installed toolchains)"
     required: false
     default: "false"
   cache-action:
@@ -21,7 +21,7 @@ inputs:
     required: false
     default: "auto"
   hestia-gc:
-    description: "Run `hestia gc` after this job on the default branch; set it in exactly one job"
+    description: "`only` to run just `hestia gc` in this job, e.g. a weekly one; `true` to run it after this job on the default branch. Set it in exactly one job"
     required: false
     default: "false"
   steps:
@@ -41,7 +41,7 @@ inputs:
     required: false
     default: ""
   cachix-auth-token:
-    description: "Cachix auth token, needed to push or to read a private cache; falls back to the `CACHIX_AUTH_TOKEN` environment variable"
+    description: "Cachix auth token from a GitHub secret, needed to push or to read a private cache"
     required: false
     default: ""
   cachix-skip-push:
@@ -67,7 +67,17 @@ runs:
         STEPS: ${{ inputs.steps }}
         SKIP: ${{ inputs.skip }}
         NIX_DISTRIBUTION: ${{ inputs.nix-distribution }}
+        HESTIA_GC: ${{ inputs.hestia-gc }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: bash "${{ github.action_path }}/scripts/select-steps.sh"
+
+    - name: Run hestia gc
+      if: steps.select.outputs.hestia-gc == 'true'
+      uses: Mic92/hestia/gc@3810628b712e04690a9b526954d6036ed3240410 # v3.2.0
+      with:
+        # Keep in sync with the ref above; the default, "latest", can pick a pre-release.
+        version: v3.2.0
+        github-token: ${{ inputs.token }}
 
     # It feeds both free-up-storage and the cache.
     - name: Plan storage
@@ -85,7 +95,8 @@ runs:
       if: steps.select.outputs.free-up-storage == 'true'
       uses: wimpysworld/nothing-but-nix@b2574ec1cf1462bee0a34de0fb6ff11ad3c43cb2 # v12
       with:
-        hatchet-protocol: ${{ inputs.free-up-all-storage == 'true' && 'rampage' || 'holster' }}
+        # The stronger protocols also purge apt packages, which takes minutes of the build's CPU time.
+        hatchet-protocol: ${{ inputs.free-up-all-storage == 'true' && 'carve' || 'holster' }}
         root-safe-haven: ${{ steps.storage.outputs.root-safe-haven }}
         mnt-safe-haven: ${{ steps.storage.outputs.mnt-safe-haven }}
 
@@ -149,26 +160,17 @@ runs:
         key: NMS_HESTIA_GC
         main: "true"
         post: |
-          bash "${{ github.action_path }}/scripts/hestia-gc.sh" || echo "::warning::hestia gc failed; does the job have 'actions: write'?"
-
-    # Caches Nix already trusts can serve their paths, so hestia skips storing them.
-    - name: Find hestia upstream caches
-      id: hestia-upstream
-      if: steps.select.outputs.cache == 'true' && inputs.cache-action == 'hestia'
-      shell: bash
-      run: |
-        keys=$(nix --extra-experimental-features nix-command config show trusted-public-keys)
-        echo "key-names=$(sed -E 's/:[^ ]*//g' <<< "$keys")" >> "$GITHUB_OUTPUT"
+          bash "${{ github.action_path }}/scripts/hestia-gc.sh" || echo "::warning::hestia gc failed, so the cache wasn't pruned; the error is in this step's log. gc needs 'actions: write'."
 
     - name: Setup Nix Cache (hestia)
       if: steps.select.outputs.cache == 'true' && inputs.cache-action == 'hestia'
-      uses: mdarocha/hestia@dfed9ced335d28978ba74e513939a10db1f71025 # v3.1.0-mdarocha.1
+      uses: Mic92/hestia@3810628b712e04690a9b526954d6036ed3240410 # v3.2.0
       with:
         # Keep in sync with the ref above; the default, "latest", can pick a pre-release.
-        version: v3.1.0-mdarocha.1
+        version: v3.2.0
         github-token: ${{ inputs.token }}
+        # Paths signed by another cache can be fetched from there again.
         upstream-cache-filter: "true"
-        upstream-cache-key-names: ${{ steps.hestia-upstream.outputs.key-names }}
 
     # Its post step runs before the cache's post steps, including cache-nix-action's GC.
     - name: Nix cache stats (after cache setup)
@@ -194,9 +196,15 @@ runs:
       with:
         name: ${{ inputs.cachix-name }}
         # Code from a fork could read the token, which `pull_request_target` would hand to it.
-        authToken: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.cachix-auth-token || env.CACHIX_AUTH_TOKEN) || '' }}
+        authToken: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) && inputs.cachix-auth-token || '' }}
         # For `pull_request_target`, the ref is the base branch.
         skipPush: ${{ inputs.cachix-skip-push || github.event.pull_request != null || github.ref_name != github.event.repository.default_branch }}
+
+    # Cachix's post-build hook would otherwise replace hestia's, which then caches nothing.
+    - name: Combine post-build hooks
+      if: steps.select.outputs.cachix == 'true' && inputs.cachix-name != '' && steps.select.outputs.cache == 'true' && inputs.cache-action == 'hestia'
+      shell: bash
+      run: bash "${{ github.action_path }}/scripts/combine-hooks.sh"
 
     - name: Check for .envrc
       id: check-envrc

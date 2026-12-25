@@ -11,9 +11,9 @@ single drop-in action.
 ## Features
 
 - Installs Nix using [cachix/install-nix-action](https://github.com/cachix/install-nix-action), or Determinate Nix with [DeterminateSystems/determinate-nix-action](https://github.com/DeterminateSystems/determinate-nix-action)
-- Caches derivations with [nix-community/cache-nix-action](https://github.com/nix-community/cache-nix-action) or, optionally, [hestia](https://github.com/mdarocha/hestia)
+- Caches derivations with [nix-community/cache-nix-action](https://github.com/nix-community/cache-nix-action) or, optionally, [hestia](https://github.com/Mic92/hestia)
 - Reports in the job summary where each store path came from, and which cache was restored and saved
-- Pulls from and pushes to a [Cachix](https://www.cachix.org) cache with [cachix/cachix-action](https://github.com/cachix/cachix-action)
+- If setup, pulls from and pushes to a [Cachix](https://www.cachix.org) cache with [cachix/cachix-action](https://github.com/cachix/cachix-action)
 - Automatically loads `.envrc` via direnv
 - Frees runner disk space using [wimpysworld/nothing-but-nix](https://github.com/wimpysworld/nothing-but-nix)
 - Applies `nixConfig` from `flake.nix` (e.g. `extra-substituters`, `extra-trusted-public-keys`) to `NIX_CONFIG`
@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: mdarocha/nix-magic-setup@v1.1.0
+      - uses: mdarocha/nix-magic-setup@v2.3.0
       - run: nix flake check
 ```
 
@@ -47,15 +47,15 @@ jobs:
 | Input | Description | Default |
 | --- | --- | --- |
 | `token` | GitHub authentication token | `${{ github.token }}` |
-| `free-up-all-storage` | Aggressively reclaim runner disk space by removing pre-installed software (Ubuntu runners) | `false` |
+| `free-up-all-storage` | Reclaim more runner disk space by removing pre-installed toolchains (Ubuntu runners). See [Freeing runner storage](#freeing-runner-storage) | `false` |
 | `cache-action` | Nix binary cache backend: `cache-nix-action` or `hestia` | `cache-nix-action` |
-| `hestia-gc` | Run `hestia gc` after this job on the default branch; set it in exactly one job. See [hestia garbage collection](#hestia-garbage-collection) | `false` |
+| `hestia-gc` | `only` to run just `hestia gc` in this job, `true` to run it after this job on the default branch; set it in exactly one job. See [hestia garbage collection](#hestia-garbage-collection) | `false` |
 | `max-cached-store-size` | Max Nix store size cache-nix-action saves, e.g. `8G`; `auto` sizes it from free disk space. See [Cache size](#cache-size) | `auto` |
 | `steps` | Newline- or comma-separated steps to run; all if empty. See [Selecting steps](#selecting-steps) | all |
 | `skip` | Newline- or comma-separated steps not to run | none |
 | `nix-distribution` | Nix to install: `nix` or `determinate`. See [Nix distribution](#nix-distribution) | `nix` |
 | `cachix-name` | Cachix cache to pull from and push to. See [Cachix](#cachix) | none |
-| `cachix-auth-token` | Cachix auth token, needed to push or to read a private cache | `CACHIX_AUTH_TOKEN` environment variable |
+| `cachix-auth-token` | Cachix auth token from a GitHub secret, needed to push or to read a private cache | none |
 | `cachix-skip-push` | `true` to only pull from the Cachix cache, `false` to push from every branch | push only from the default branch |
 
 ### Selecting steps
@@ -75,12 +75,12 @@ The action runs these steps in order:
 
 ```yaml
 # Only install Nix
-- uses: mdarocha/nix-magic-setup@v1.1.0
+- uses: mdarocha/nix-magic-setup@v2.3.0
   with:
     steps: install-nix
 
 # Everything except direnv and the disk cleanup
-- uses: mdarocha/nix-magic-setup@v1.1.0
+- uses: mdarocha/nix-magic-setup@v2.3.0
   with:
     skip: |
       direnv
@@ -104,7 +104,7 @@ Determinate Nix differs from upstream in some defaults:
 GitHub-hosted runners have limited disk space. The action runs [nothing-but-nix](https://github.com/wimpysworld/nothing-but-nix) before installing Nix.
 
 - `free-up-all-storage: false` (default): safe cleanup that reclaims unallocated space without removing software.
-- `free-up-all-storage: true`: aggressively deletes unneeded tools (Docker images, Android SDK, extra runtimes) on Ubuntu runners.
+- `free-up-all-storage: true`: also deletes the pre-installed Rust, GHC, Android, .NET and Swift toolchains and the tool cache in the background, about 30 GB on Ubuntu runners. Docker and apt packages stay.
 
 nothing-but-nix turns nearly all free disk space into the Nix volume. Before it runs, the action measures the runner and decides how much to leave on `/` for files outside the Nix store:
 
@@ -117,7 +117,7 @@ With the defaults, a runner with a 145 GB disk (about 88 GB free) keeps 6 GB on 
 ### Cache backend
 
 - `cache-action: cache-nix-action` (default): saves the Nix store with [cache-nix-action](https://github.com/nix-community/cache-nix-action), one GitHub Actions cache entry per key.
-- `cache-action: hestia`: uses [hestia](https://github.com/Mic92/hestia), a binary cache that stores build results as deduplicated packs in the GitHub Actions cache. It uploads less after a nixpkgs bump, makes fewer GitHub API calls, and rebuilds evicted paths instead of failing the job. The drawback is that it requires a dedicated periodic garbage collection step (see [hestia garbage collection](#hestia-garbage-collection)). The action runs the [mdarocha/hestia](https://github.com/mdarocha/hestia) fork.
+- `cache-action: hestia`: uses [hestia](https://github.com/Mic92/hestia), a binary cache that stores build results as deduplicated packs in the GitHub Actions cache. It uploads less after a nixpkgs bump, makes fewer GitHub API calls, and rebuilds evicted paths instead of failing the job. The drawback is that it needs periodic garbage collection, best done in a weekly job (see [hestia garbage collection](#hestia-garbage-collection)).
 
 ### Cache size
 
@@ -131,34 +131,49 @@ The input is part of the cache key, so changing it starts a new cache.
 
 ### hestia garbage collection
 
-hestia never evicts old entries, so the default branch's cache grows until it hits GitHub's 10 GB per-repository limit. Set `hestia-gc: true` in one job and the action prunes the cache with `hestia gc` after that job, so you don't need a separate gc workflow:
+hestia never evicts old entries, so the default branch's cache grows until it hits GitHub's 10 GB per-repository limit. Set `hestia-gc` in one job to prune it with `hestia gc`.
 
-- gc only runs on the default branch. On other branches and pull requests it's skipped with a warning: their caches go away with the branch.
-- Overlapping gc runs break the cache, so every hestia job checks `.github/workflows`. If no job sets `hestia-gc: true`, or more than one does, it logs a warning and gc doesn't run.
-- gc needs `actions: write`. Without it, the job logs a warning and the cache isn't pruned.
-
-For example:
+A weekly job is the better choice for most repositories, because builds never wait for gc. With `hestia-gc: only`, the job runs nothing else, so it needs no checkout and no other inputs, and it fails if gc does:
 
 ```yaml
+name: Prune Nix cache
 on:
-  pull_request:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "0 3 * * 1" # Mondays
+  workflow_dispatch:
+
+permissions:
+  actions: write # lets hestia gc delete stale cache entries
+
+concurrency:
+  group: hestia-gc
 
 jobs:
-  build:
+  gc:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write # lets hestia gc delete stale cache entries
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: mdarocha/nix-magic-setup@v1.1.0
+      - uses: mdarocha/nix-magic-setup@v2.3.0
         with:
-          cache-action: hestia
-          hestia-gc: true
-      - run: nix flake check
+          hestia-gc: only
 ```
+
+Run it daily if your builds store several GB a week. Once hestia's index of the cache outgrows 256 MB, gc fails until the old index entries are deleted by hand ([Mic92/hestia#192](https://github.com/Mic92/hestia/issues/192)).
+
+To avoid a second workflow, set `hestia-gc: true` in a build job instead. gc then runs after every build on the default branch, which can add 1 to 3 minutes with a cache of a few GB:
+
+```yaml
+- uses: mdarocha/nix-magic-setup@v2.3.0
+  with:
+    cache-action: hestia
+    hestia-gc: true
+```
+
+In both cases:
+
+- gc only runs on the default branch. On other branches and pull requests it's skipped with a warning: their caches go away with the branch.
+- Overlapping gc runs break the cache, so every hestia job checks `.github/workflows`. It logs a warning if no job sets `hestia-gc`, or if more than one does; with more than one, `hestia-gc: true` doesn't run gc.
+- gc needs `actions: write`. Without it, the cache isn't pruned.
 
 Don't also copy hestia's scheduled [`gc.yml`](https://github.com/Mic92/hestia/blob/main/.github/workflows/gc.yml): the action doesn't know about it, so the two can overlap.
 
@@ -167,7 +182,7 @@ Don't also copy hestia's scheduled [`gc.yml`](https://github.com/Mic92/hestia/bl
 Set `cachix-name` to use a [Cachix](https://www.cachix.org) cache next to the GitHub Actions one:
 
 ```yaml
-- uses: mdarocha/nix-magic-setup@v1.1.0
+- uses: mdarocha/nix-magic-setup@v2.3.0
   with:
     cachix-name: my-cache
     cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
@@ -175,7 +190,9 @@ Set `cachix-name` to use a [Cachix](https://www.cachix.org) cache next to the Gi
 
 Jobs on the default branch push the paths they build. Pull requests and other branches only pull, and so does every job if the secret isn't set. The token is never used for pull requests from forks.
 
-An action can't read secrets, so the workflow has to pass the token, either with `cachix-auth-token` or as the `CACHIX_AUTH_TOKEN` environment variable. Cachix doesn't accept GitHub's own token.
+Store the token as a [GitHub secret](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) and pass it with `cachix-auth-token`.
+
+Cachix doesn't store paths that its upstream caches already have. `cache.nixos.org` is one by default; add other Cachix caches in the cache's settings on [app.cachix.org](https://app.cachix.org), as the action can't set them.
 
 ### Cache stats
 

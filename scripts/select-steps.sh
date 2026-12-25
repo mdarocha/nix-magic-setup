@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Resolves the `steps` and `skip` inputs into one `<step>=true|false` output per step and
-# checks `nix-distribution`, so a typo fails the job instead of silently running nothing.
+# Resolves the `steps`, `skip` and `hestia-gc` inputs into one `<step>=true|false` output per
+# step and checks `nix-distribution`, so a typo fails the job instead of silently running nothing.
 set -euo pipefail
 shopt -s inherit_errexit
 
 readonly ALL_STEPS=(free-up-storage install-nix nix-config cache cachix direnv)
 readonly DISTRIBUTIONS=(nix determinate)
+readonly HESTIA_GC_MODES=(true false only)
 
 fail() {
     echo "::error::$1"
@@ -36,6 +37,22 @@ check_steps() {
 
 if ! contains "$NIX_DISTRIBUTION" "${DISTRIBUTIONS[@]}"; then
     fail "Unknown nix-distribution '$NIX_DISTRIBUTION', expected one of: ${DISTRIBUTIONS[*]}"
+fi
+
+if [ -n "$HESTIA_GC" ] && ! contains "$HESTIA_GC" "${HESTIA_GC_MODES[@]}"; then
+    fail "Unknown hestia-gc '$HESTIA_GC', expected one of: ${HESTIA_GC_MODES[*]}"
+fi
+
+if [ "$HESTIA_GC" = only ]; then
+    # Scheduled runs are always on the default branch, the only cache scope that outlives its branch.
+    if [ "$GITHUB_EVENT_NAME" = schedule ] || [ "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH" ]; then
+        echo "hestia-gc=true" >> "$GITHUB_OUTPUT"
+        echo "Running only hestia gc"
+    else
+        echo "::warning::Skipping hestia gc: not on the default branch ($DEFAULT_BRANCH)"
+    fi
+    # With no other output set, every other step is skipped.
+    exit 0
 fi
 
 # Lists are separated by newlines, commas or spaces.

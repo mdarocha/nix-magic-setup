@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs `hestia gc` on the default branch, the only cache scope that outlives its branch.
-# Overlapping gc runs race each other's pack deletes, so exactly one job may set `hestia-gc: true`.
+# Overlapping gc runs race each other's pack deletes, so exactly one job may set `hestia-gc`.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -17,7 +17,7 @@ if ! type -P yq > /dev/null || ! yq --version | grep -q mikefarah; then
     yq=(nix --extra-experimental-features 'nix-command flakes' run nixpkgs#yq-go --)
 fi
 
-# Prints "<workflow path>:<job id>" for each job that sets `hestia-gc: true` on this action.
+# Prints "<workflow path>:<job id>" for each job that sets `hestia-gc` to `true` or `only` on this action.
 gc_jobs() {
     local workflow
     for workflow in .github/workflows/*.yml .github/workflows/*.yaml; do
@@ -27,7 +27,7 @@ gc_jobs() {
         "${yq[@]}" -o=json "$workflow" | jq -r --arg file "$workflow" '
             .jobs // {} | to_entries[]
             | select(any(.value.steps[]?;
-                (.uses // "" | contains("nix-magic-setup")) and (.with["hestia-gc"] | tostring) == "true"))
+                (.uses // "" | contains("nix-magic-setup")) and (.with["hestia-gc"] | tostring | IN("true", "only"))))
             | "\($file):\(.key)"
         '
     done
@@ -36,9 +36,9 @@ gc_jobs() {
 cd "$GITHUB_WORKSPACE"
 jobs=$(gc_jobs)
 case $(grep -c . <<< "$jobs") in
-    0) skip "no job sets 'hestia-gc: true', so the hestia cache is never pruned" ;;
+    0) skip "no job sets 'hestia-gc', so the hestia cache is never pruned" ;;
     1) ;;
-    *) skip "more than one job sets 'hestia-gc: true', so their gc runs could overlap: $(xargs <<< "$jobs")" ;;
+    *) skip "more than one job sets 'hestia-gc', so their gc runs could overlap: $(xargs <<< "$jobs")" ;;
 esac
 
 if [ "$HESTIA_GC" != true ]; then
