@@ -103,15 +103,11 @@ Determinate Nix differs from upstream in some defaults:
 
 #### Determinate online features
 
-By default, the action installs Determinate Nix with its installer directly and turns off:
+By default, the action turns off telemetry, install diagnostics and crash reports, and logs out of FlakeHub after the install. In jobs with `id-token: write`, determinate-nix-action always logs in, and without a FlakeHub subscription every build then warns about `HTTP error 401` from `cache.flakehub.com`.
 
-- Telemetry, install diagnostics and crash reports.
-- The FlakeHub login. In jobs with `id-token: write`, Determinate's own action always logs in, and without a FlakeHub subscription every build then warns about `HTTP error 401` from `cache.flakehub.com`.
-- FlakeHub's nixpkgs. `nixpkgs#…` and `<nixpkgs>` come from the `nixpkgs-unstable` channel, as in upstream Nix.
+Nix and `nixpkgs#…` are still downloaded from Determinate Systems.
 
-Nix itself is still downloaded from `install.determinate.systems`.
-
-Set `determinate-online-features: true` to install with [determinate-nix-action](https://github.com/DeterminateSystems/determinate-nix-action) and keep all of these on, for example to use FlakeHub Cache or private flakes. It also adds Determinate's build summary and hash mismatch annotations to the job.
+Set `determinate-online-features: true` to keep all of these on, for example to use FlakeHub Cache or private flakes.
 
 ### Freeing runner storage
 

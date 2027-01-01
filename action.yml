@@ -111,20 +111,32 @@ runs:
       with:
         github_access_token: ${{ inputs.token }}
 
-    - name: Install Determinate Nix (offline)
+    - name: Turn off Determinate telemetry
       if: steps.select.outputs.install-nix == 'true' && inputs.nix-distribution == 'determinate' && inputs.determinate-online-features != 'true'
       shell: bash
-      env:
-        # Keep in sync with determinate-nix-action below.
-        INSTALLER_VERSION: v3.25.0
-        GITHUB_TOKEN: ${{ inputs.token }}
-      run: bash "${{ github.action_path }}/scripts/install-determinate.sh"
+      run: |
+        echo "DETSYS_IDS_TELEMETRY=disabled" >> "$GITHUB_ENV"
+        # The Nix daemon doesn't see the job's environment.
+        if [ "$RUNNER_OS" = macOS ]; then
+          sudo launchctl setenv DETSYS_IDS_TELEMETRY disabled
+        else
+          sudo systemctl set-environment DETSYS_IDS_TELEMETRY=disabled
+        fi
 
     - name: Install Determinate Nix
-      if: steps.select.outputs.install-nix == 'true' && inputs.nix-distribution == 'determinate' && inputs.determinate-online-features == 'true'
+      if: steps.select.outputs.install-nix == 'true' && inputs.nix-distribution == 'determinate'
       uses: DeterminateSystems/determinate-nix-action@cd3e3d6d91e9e7ba9b416a3ad5e5ea1fbc2c072f # v3.25.0
+      env:
+        OTEL_SDK_DISABLED: ${{ inputs.determinate-online-features != 'true' }}
       with:
         github-token: ${{ inputs.token }}
+        diagnostic-endpoint: ${{ inputs.determinate-online-features == 'true' && '-' || '' }}
+
+    # determinate-nix-action always logs in if the job has `id-token: write`.
+    - name: Log out of FlakeHub
+      if: steps.select.outputs.install-nix == 'true' && inputs.nix-distribution == 'determinate' && inputs.determinate-online-features != 'true'
+      shell: bash
+      run: determinate-nixd auth logout
 
     - name: Setup nixConfig from flake.nix
       if: steps.select.outputs.nix-config == 'true'
