@@ -140,7 +140,14 @@ runs:
     - name: Log out of FlakeHub
       if: steps.select.outputs.install-nix == 'true' && inputs.nix-distribution == 'determinate' && inputs.determinate-online-features != 'true'
       shell: bash
-      run: determinate-nixd auth logout
+      run: |
+        determinate-nixd auth logout
+        # The logout can leave FlakeHub's caches in nix.conf, which the daemon writes again on start.
+        if [ "$RUNNER_OS" = macOS ]; then
+          sudo launchctl kickstart -k system/systems.determinate.nix-daemon
+        else
+          sudo systemctl restart nix-daemon
+        fi
 
     - name: Setup nixConfig from flake.nix
       if: steps.select.outputs.nix-config == 'true'
