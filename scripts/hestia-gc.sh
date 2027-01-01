@@ -2,7 +2,7 @@
 # Runs `hestia gc` on the default branch, the only cache scope that outlives its branch.
 # Overlapping gc runs race each other's pack deletes, so exactly one job may set `hestia-gc`.
 set -euo pipefail
-shopt -s inherit_errexit
+shopt -s inherit_errexit 2> /dev/null || true # macOS has bash 3.2, without this option
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/github-api.sh"
 

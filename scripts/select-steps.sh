@@ -2,7 +2,7 @@
 # Resolves the `steps`, `skip` and `hestia-gc` inputs into one `<step>=true|false` output per
 # step and checks the other fixed-choice inputs, so a typo fails the job instead of being ignored.
 set -euo pipefail
-shopt -s inherit_errexit
+shopt -s inherit_errexit 2> /dev/null || true # macOS has bash 3.2, without this option
 
 readonly ALL_STEPS=(free-up-storage install-nix nix-config eval-cache cache cachix direnv)
 readonly DISTRIBUTIONS=(nix determinate)
@@ -63,8 +63,9 @@ fi
 # Lists are separated by newlines, commas or spaces.
 read -ra selected <<< "$(tr ',\r\n' '   ' <<< "$STEPS")"
 read -ra skipped <<< "$(tr ',\r\n' '   ' <<< "$SKIP")"
-check_steps steps "${selected[@]}"
-check_steps skip "${skipped[@]}"
+# bash 3.2 treats an empty array as unset.
+check_steps steps ${selected[@]+"${selected[@]}"}
+check_steps skip ${skipped[@]+"${skipped[@]}"}
 
 if [ "${#selected[@]}" -eq 0 ]; then
     selected=("${ALL_STEPS[@]}")
@@ -72,7 +73,7 @@ fi
 
 running=()
 for step in "${ALL_STEPS[@]}"; do
-    if contains "$step" "${selected[@]}" && ! contains "$step" "${skipped[@]}"; then
+    if contains "$step" "${selected[@]}" && ! contains "$step" ${skipped[@]+"${skipped[@]}"}; then
         running+=("$step")
         echo "$step=true" >> "$GITHUB_OUTPUT"
     else

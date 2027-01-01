@@ -5,7 +5,7 @@
 #   finish    post-job, before the cache's post steps (cache-nix-action GCs the store)
 #   report    post-job, after the cache's post steps
 set -euo pipefail
-shopt -s inherit_errexit
+shopt -s inherit_errexit 2> /dev/null || true # macOS has bash 3.2, without this option
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/github-api.sh"
 
@@ -44,7 +44,7 @@ cache_size() {
     if [ -n "${2:-}" ]; then
         ref_filter=(--data-urlencode "ref=$2")
     fi
-    if ! response=$(github_api /actions/caches --data-urlencode "key=$1" "${ref_filter[@]}"); then
+    if ! response=$(github_api /actions/caches --data-urlencode "key=$1" ${ref_filter[@]+"${ref_filter[@]}"}); then
         echo unknown
         return
     fi
@@ -54,7 +54,13 @@ cache_size() {
 human_size() {
     case $1 in
         "" | unknown) echo "unknown size" ;;
-        *) LC_ALL=C numfmt --to=iec-i --suffix=B --format='%.1f' "$1" ;;
+        *)
+            LC_ALL=C awk -v size="$1" 'BEGIN {
+                count = split("B KiB MiB GiB TiB", units, " ")
+                for (i = 1; size >= 1024 && i < count; i++) size /= 1024
+                printf "%.1f%s\n", size, units[i]
+            }'
+            ;;
     esac
 }
 

@@ -2,7 +2,7 @@
 # Sizes the space nothing-but-nix leaves outside /nix, and resolves cache-nix-action's
 # GC limit and keys. Runs before nothing-but-nix.
 set -euo pipefail
-shopt -s inherit_errexit
+shopt -s inherit_errexit 2> /dev/null || true # macOS has bash 3.2, without this option
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/github-api.sh"
 
@@ -93,7 +93,11 @@ archive_mib() {
     echo "$archive"
 }
 
-key_prefix="nix-$RUNNER_OS-"
+# The distributions' store databases have different columns.
+case $NIX_DISTRIBUTION in
+    determinate) key_prefix="determinate-nix-$RUNNER_OS-" ;;
+    *) key_prefix="nix-$RUNNER_OS-" ;;
+esac
 temp_free=$(free_mib "$RUNNER_TEMP")
 
 store_size=$MAX_STORE_SIZE
