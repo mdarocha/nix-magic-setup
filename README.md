@@ -11,7 +11,7 @@ single drop-in action.
 ## Features
 
 - Installs Nix using [cachix/install-nix-action](https://github.com/cachix/install-nix-action), or Determinate Nix with [DeterminateSystems/determinate-nix-action](https://github.com/DeterminateSystems/determinate-nix-action)
-- Caches derivations with [nix-community/cache-nix-action](https://github.com/nix-community/cache-nix-action) or, optionally, [hestia](https://github.com/Mic92/hestia)
+- Caches derivations with [nix-community/cache-nix-action](https://github.com/nix-community/cache-nix-action) or, optionally, [hestia](https://github.com/Mic92/hestia), and caches `~/.cache/nix` (fetcher, tarball, and eval caches) with [actions/cache](https://github.com/actions/cache)
 - Reports in the job summary where each store path came from, and which cache was restored and saved
 - If setup, pulls from and pushes to a [Cachix](https://www.cachix.org) cache with [cachix/cachix-action](https://github.com/cachix/cachix-action)
 - Automatically loads `.envrc` via direnv
@@ -67,6 +67,7 @@ The action runs these steps in order:
 | `free-up-storage` | Frees runner disk space with nothing-but-nix |
 | `install-nix` | Installs Nix |
 | `nix-config` | Applies `nixConfig` from `flake.nix` and devenv's binary caches |
+| `eval-cache` | Caches `~/.cache/nix` (fetcher, tarball, and evaluation caches) keyed on `flake.lock` |
 | `cache` | Sets up the cache backend, the cache stats and, for hestia, gc |
 | `cachix` | Sets up the Cachix cache, if `cachix-name` is set |
 | `direnv` | Loads `.envrc` |
