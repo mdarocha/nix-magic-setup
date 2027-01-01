@@ -1,6 +1,7 @@
 ---
 name: release
-description: Release a new version of nix-magic-setup (git tag, GitHub release, Marketplace). Use when asked to make or publish a release, tag a version, bump major/minor/bugfix, or say what the next version should be.
+description: Release a new version of nix-magic-setup (git tag, GitHub release, Marketplace). Takes an optional bump - major, minor or bugfix.
+disable-model-invocation: true
 ---
 
 # Release nix-magic-setup
