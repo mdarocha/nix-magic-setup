@@ -92,6 +92,7 @@ runs:
       env:
         CACHE_ACTION: ${{ inputs.cache-action }}
         MAX_STORE_SIZE: ${{ inputs.max-cached-store-size }}
+        NIX_DISTRIBUTION: ${{ inputs.nix-distribution }}
         FILES_HASH: ${{ hashFiles('**/*.nix', '**/flake.lock') }}
         GITHUB_TOKEN: ${{ inputs.token }}
       run: bash "${{ github.action_path }}/scripts/plan-storage.sh"
@@ -178,10 +179,18 @@ runs:
         post: |
           bash "${{ github.action_path }}/scripts/cache-stats.sh" report || echo "::warning::Nix cache stats failed"
 
+    - name: Prepare Determinate's store database for the cache
+      if: steps.select.outputs.cache == 'true' && inputs.cache-action == 'cache-nix-action' && inputs.nix-distribution == 'determinate'
+      shell: bash
+      run: bash "${{ github.action_path }}/scripts/drop-provenance.sh"
+
     - name: Setup Nix Cache
       id: cache-nix-action
       if: steps.select.outputs.cache == 'true' && inputs.cache-action == 'cache-nix-action'
       uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+      env:
+        # determinate-nixd's state: FlakeHub credentials, and files only root can read, which fail the save.
+        TAR_OPTIONS: --exclude=nix/var/determinate
       with:
         nix: true
         save: true
@@ -193,6 +202,11 @@ runs:
         purge-primary-key: never
         purge-last-accessed: "P14D"
         token: ${{ inputs.token }}
+
+    - name: Repair Determinate's store database after the cache
+      if: steps.select.outputs.cache == 'true' && inputs.cache-action == 'cache-nix-action' && inputs.nix-distribution == 'determinate'
+      shell: bash
+      run: bash "${{ github.action_path }}/scripts/drop-provenance.sh"
 
     # Registered before hestia so its post step (gc) runs after hestia's upload.
     - name: Schedule hestia gc

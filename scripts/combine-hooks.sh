@@ -2,14 +2,16 @@
 # Nix runs a single post-build-hook, but hestia and Cachix each set one in their own file on
 # NIX_USER_CONF_FILES, where the first file wins. Registers a hook that runs all of them.
 set -euo pipefail
-shopt -s inherit_errexit
+shopt -s inherit_errexit 2> /dev/null || true # macOS has bash 3.2, without this option
 
 IFS=: read -ra conf_files <<< "${NIX_USER_CONF_FILES:-}"
 
 hooks=()
-for conf_file in "${conf_files[@]}"; do
+for conf_file in ${conf_files[@]+"${conf_files[@]}"}; do
     if [ -f "$conf_file" ]; then
-        mapfile -t -O "${#hooks[@]}" hooks < <(sed -nE 's/^post-build-hook *= *//p' "$conf_file")
+        while IFS= read -r hook; do
+            hooks+=("$hook")
+        done < <(sed -nE 's/^post-build-hook *= *//p' "$conf_file")
     fi
 done
 
