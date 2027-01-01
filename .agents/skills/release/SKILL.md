@@ -17,7 +17,7 @@ last=$(gh release view --json tagName -q .tagName)
 sha=$(git rev-parse origin/main)
 git status -sb; git log --oneline origin/main..HEAD
 git log --oneline "$last..$sha"
-git diff --stat "$last" "$sha" -- . ':!.github' ':!.omp'
+git diff --stat "$last" "$sha" -- . ':!.github' ':!.agents'
 ```
 
 Only `origin/main` gets released. Tell the user about uncommitted or unpushed work, and push it only if they ask.
