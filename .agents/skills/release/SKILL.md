@@ -1,12 +1,17 @@
 ---
 name: release
-description: Release a new version of nix-magic-setup (git tag, GitHub release, Marketplace). Takes an optional bump - major, minor or bugfix.
+description: "Release a new version of nix-magic-setup (git tag, GitHub release, Marketplace). Optional argument: the semver bump, major, minor or bugfix. Without it, the skill picks one from the changes."
+argument-hint: "[major|minor|bugfix]"
 disable-model-invocation: true
 ---
 
 # Release nix-magic-setup
 
-Argument, optional: `major`, `minor` or `bugfix` (semver patch).
+Optional argument, the semver bump:
+
+- `major` (X.0.0): breaks workflows that use the action
+- `minor` (x.Y.0): adds something
+- `bugfix` (x.y.Z, semver's patch): only fixes, dependency bumps or docs
 
 A release is a GitHub release `vX.Y.Z` on a commit of `main`. The repo has no changelog file, no version file, no CI and no moving `v2` tag. Releases are immutable: a published tag can't be moved or its name reused, though the title and notes can still be edited.
 
