@@ -54,6 +54,7 @@ jobs:
 | `steps` | Newline- or comma-separated steps to run; all if empty. See [Selecting steps](#selecting-steps) | all |
 | `skip` | Newline- or comma-separated steps not to run | none |
 | `nix-distribution` | Nix to install: `nix` or `determinate`. See [Nix distribution](#nix-distribution) | `nix` |
+| `determinate-online-features` | `true` to log in to FlakeHub and send telemetry when installing Determinate Nix. See [Determinate online features](#determinate-online-features) | `false` |
 | `cachix-name` | Cachix cache to pull from and push to. See [Cachix](#cachix) | none |
 | `cachix-auth-token` | Cachix auth token from a GitHub secret, needed to push or to read a private cache | none |
 | `cachix-skip-push` | `true` to only pull from the Cachix cache, `false` to push from every branch | push only from the default branch |
@@ -97,8 +98,16 @@ The steps don't check each other: `steps: cache` without `install-nix` is fine o
 
 Determinate Nix differs from upstream in some defaults:
 
-- It adds `install.determinate.systems` to `substituters` and FlakeHub's signing keys to `trusted-public-keys`. The action doesn't log in to FlakeHub, so the FlakeHub cache isn't used.
-- Flakes are always enabled, and `lazy-trees`, `eval-cores = 0` (all cores) and a FlakeHub `nix-path` are set. Evaluation can be faster and use more memory.
+- It adds `install.determinate.systems` to `substituters` and FlakeHub's signing keys to `trusted-public-keys`.
+- Flakes are always enabled, and `lazy-trees` and `eval-cores = 0` (all cores) are set. Evaluation can be faster and use more memory.
+
+#### Determinate online features
+
+By default, the action turns off telemetry, install diagnostics and crash reports, and logs out of FlakeHub after the install. In jobs with `id-token: write`, determinate-nix-action always logs in, and without a FlakeHub subscription every build then warns about `HTTP error 401` from `cache.flakehub.com`.
+
+`nixpkgs#…` and `<nixpkgs>` come from the `nixpkgs-unstable` channel, as in upstream Nix. Nix itself is still downloaded from Determinate Systems.
+
+Set `determinate-online-features: true` to keep all of these on, for example to use FlakeHub Cache or private flakes.
 
 ### Freeing runner storage
 

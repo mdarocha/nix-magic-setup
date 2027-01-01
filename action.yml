@@ -36,6 +36,10 @@ inputs:
     description: "Nix to install: `nix` (upstream Nix) or `determinate` (Determinate Nix)"
     required: false
     default: "nix"
+  determinate-online-features:
+    description: "`true` to log in to FlakeHub and send telemetry to Determinate Systems when installing Determinate Nix"
+    required: false
+    default: "false"
   cachix-name:
     description: "Cachix cache to pull from and push to; Cachix isn't set up if empty"
     required: false
@@ -67,6 +71,7 @@ runs:
         STEPS: ${{ inputs.steps }}
         SKIP: ${{ inputs.skip }}
         NIX_DISTRIBUTION: ${{ inputs.nix-distribution }}
+        DETERMINATE_ONLINE_FEATURES: ${{ inputs.determinate-online-features }}
         HESTIA_GC: ${{ inputs.hestia-gc }}
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: bash "${{ github.action_path }}/scripts/select-steps.sh"
@@ -106,11 +111,36 @@ runs:
       with:
         github_access_token: ${{ inputs.token }}
 
+    - name: Turn off Determinate telemetry
+      if: steps.select.outputs.install-nix == 'true' && inputs.nix-distribution == 'determinate' && inputs.determinate-online-features != 'true'
+      shell: bash
+      run: |
+        echo "DETSYS_IDS_TELEMETRY=disabled" >> "$GITHUB_ENV"
+        # The Nix daemon doesn't see the job's environment.
+        if [ "$RUNNER_OS" = macOS ]; then
+          sudo launchctl setenv DETSYS_IDS_TELEMETRY disabled
+        else
+          sudo systemctl set-environment DETSYS_IDS_TELEMETRY=disabled
+        fi
+
     - name: Install Determinate Nix
       if: steps.select.outputs.install-nix == 'true' && inputs.nix-distribution == 'determinate'
       uses: DeterminateSystems/determinate-nix-action@cd3e3d6d91e9e7ba9b416a3ad5e5ea1fbc2c072f # v3.25.0
+      env:
+        OTEL_SDK_DISABLED: ${{ inputs.determinate-online-features != 'true' }}
       with:
         github-token: ${{ inputs.token }}
+        diagnostic-endpoint: ${{ inputs.determinate-online-features == 'true' && '-' || '' }}
+        # Gets nixpkgs from upstream Nix's locations instead of FlakeHub.
+        extra-conf: |
+          ${{ inputs.determinate-online-features != 'true' && 'flake-registry = https://channels.nixos.org/flake-registry.json' || '' }}
+          ${{ inputs.determinate-online-features != 'true' && 'nix-path = nixpkgs=flake:nixpkgs' || '' }}
+
+    # determinate-nix-action always logs in if the job has `id-token: write`.
+    - name: Log out of FlakeHub
+      if: steps.select.outputs.install-nix == 'true' && inputs.nix-distribution == 'determinate' && inputs.determinate-online-features != 'true'
+      shell: bash
+      run: determinate-nixd auth logout
 
     - name: Setup nixConfig from flake.nix
       if: steps.select.outputs.nix-config == 'true'

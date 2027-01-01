@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Resolves the `steps`, `skip` and `hestia-gc` inputs into one `<step>=true|false` output per
-# step and checks `nix-distribution`, so a typo fails the job instead of silently running nothing.
+# step and checks the other fixed-choice inputs, so a typo fails the job instead of being ignored.
 set -euo pipefail
 shopt -s inherit_errexit
 
 readonly ALL_STEPS=(free-up-storage install-nix nix-config eval-cache cache cachix direnv)
 readonly DISTRIBUTIONS=(nix determinate)
+readonly ONLINE_FEATURES_MODES=(true false)
 readonly HESTIA_GC_MODES=(true false only)
 
 fail() {
@@ -37,6 +38,10 @@ check_steps() {
 
 if ! contains "$NIX_DISTRIBUTION" "${DISTRIBUTIONS[@]}"; then
     fail "Unknown nix-distribution '$NIX_DISTRIBUTION', expected one of: ${DISTRIBUTIONS[*]}"
+fi
+
+if ! contains "$DETERMINATE_ONLINE_FEATURES" "${ONLINE_FEATURES_MODES[@]}"; then
+    fail "Unknown determinate-online-features '$DETERMINATE_ONLINE_FEATURES', expected one of: ${ONLINE_FEATURES_MODES[*]}"
 fi
 
 if [ -n "$HESTIA_GC" ] && ! contains "$HESTIA_GC" "${HESTIA_GC_MODES[@]}"; then
