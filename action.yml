@@ -131,6 +131,10 @@ runs:
       with:
         github-token: ${{ inputs.token }}
         diagnostic-endpoint: ${{ inputs.determinate-online-features == 'true' && '-' || '' }}
+        # Gets nixpkgs from upstream Nix's locations instead of FlakeHub.
+        extra-conf: |
+          ${{ inputs.determinate-online-features != 'true' && 'flake-registry = https://channels.nixos.org/flake-registry.json' || '' }}
+          ${{ inputs.determinate-online-features != 'true' && 'nix-path = nixpkgs=flake:nixpkgs' || '' }}
 
     # determinate-nix-action always logs in if the job has `id-token: write`.
     - name: Log out of FlakeHub

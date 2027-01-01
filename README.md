@@ -105,7 +105,7 @@ Determinate Nix differs from upstream in some defaults:
 
 By default, the action turns off telemetry, install diagnostics and crash reports, and logs out of FlakeHub after the install. In jobs with `id-token: write`, determinate-nix-action always logs in, and without a FlakeHub subscription every build then warns about `HTTP error 401` from `cache.flakehub.com`.
 
-Nix and `nixpkgs#…` are still downloaded from Determinate Systems.
+`nixpkgs#…` and `<nixpkgs>` come from the `nixpkgs-unstable` channel, as in upstream Nix. Nix itself is still downloaded from Determinate Systems.
 
 Set `determinate-online-features: true` to keep all of these on, for example to use FlakeHub Cache or private flakes.
 
