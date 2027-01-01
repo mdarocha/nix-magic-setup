@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: mdarocha/nix-magic-setup@v2.3.0
+      - uses: mdarocha/nix-magic-setup@v2.5.0
       - run: nix flake check
 ```
 
@@ -77,12 +77,12 @@ The action runs these steps in order:
 
 ```yaml
 # Only install Nix
-- uses: mdarocha/nix-magic-setup@v2.3.0
+- uses: mdarocha/nix-magic-setup@v2.5.0
   with:
     steps: install-nix
 
 # Everything except direnv and the disk cleanup
-- uses: mdarocha/nix-magic-setup@v2.3.0
+- uses: mdarocha/nix-magic-setup@v2.5.0
   with:
     skip: |
       direnv
@@ -163,7 +163,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: mdarocha/nix-magic-setup@v2.3.0
+      - uses: mdarocha/nix-magic-setup@v2.5.0
         with:
           hestia-gc: only
 ```
@@ -173,7 +173,7 @@ Run it daily if your builds store several GB a week. Once hestia's index of the 
 To avoid a second workflow, set `hestia-gc: true` in a build job instead. gc then runs after every build on the default branch, which can add 1 to 3 minutes with a cache of a few GB:
 
 ```yaml
-- uses: mdarocha/nix-magic-setup@v2.3.0
+- uses: mdarocha/nix-magic-setup@v2.5.0
   with:
     cache-action: hestia
     hestia-gc: true
@@ -192,7 +192,7 @@ Don't also copy hestia's scheduled [`gc.yml`](https://github.com/Mic92/hestia/bl
 Set `cachix-name` to use a [Cachix](https://www.cachix.org) cache next to the GitHub Actions one:
 
 ```yaml
-- uses: mdarocha/nix-magic-setup@v2.3.0
+- uses: mdarocha/nix-magic-setup@v2.5.0
   with:
     cachix-name: my-cache
     cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
